@@ -1,7 +1,7 @@
 {
   "name": "sixth-sense",
   "version": "1.0.0",
-  "description": "Sixth-Sense — Two-Way Indian Sign Language (ISL) Translator",
+  "description": "SignSpeak India — Two-Way Indian Sign Language (ISL) Translator",
   "type": "module",
   "scripts": {
     "dev": "node server.js",

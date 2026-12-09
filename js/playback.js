@@ -149,7 +149,7 @@ export function createPlaybackEngine({ canvasEl }) {
   }
 
   function drawFrame(frame, meta) {
-    ctx.fillStyle = "#0B1615";
+    ctx.fillStyle = "#071426";
     ctx.fillRect(0, 0, W, H);
     const anchors = anchorsFor(meta, frame, W, H);
     if (meta.left) drawHand(frame.left, anchors.left, NEON.left);
@@ -175,7 +175,7 @@ export function createPlaybackEngine({ canvasEl }) {
       onWordStart?.(word, take.meta);
       await playFrames(take.frames, take.meta);
     }
-    ctx.fillStyle = "#0B1615";
+    ctx.fillStyle = "#071426";
     ctx.fillRect(0, 0, W, H);
   }
 

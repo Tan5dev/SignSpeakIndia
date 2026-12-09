@@ -202,6 +202,10 @@ export function createRecognitionEngine({ videoEl, canvasEl, getReferences, onRe
   let rafHandle = null;
   let mirrorFix = true; // default; calibrate per-device via setMirrorFix()
 
+  let initializing = null;
+  let initialized = false;
+  let lastDetectTs = -1;
+
   function drawPoint(p, color) {
     ctx.fillStyle = color;
     ctx.beginPath();
@@ -210,47 +214,119 @@ export function createRecognitionEngine({ videoEl, canvasEl, getReferences, onRe
   }
 
   function loop() {
-    if (landmarker && videoEl.readyState >= 2) {
-      const result = landmarker.detectForVideo(videoEl, performance.now());
-      const frame = extractFrame(result, mirrorFix);
+    if (landmarker && videoEl.readyState >= 2 && videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
+      let now = performance.now();
+      if (now <= lastDetectTs) now = lastDetectTs + 1;
+      lastDetectTs = now;
 
-      ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
-      result.poseLandmarks?.[0]?.forEach(p => drawPoint(p, "#2F7A78"));
-      // Colors reflect the SAME assignment logic used for recording/matching
-      // (pose-wrist proximity when available) — what you see here is what
-      // actually gets tagged as "left"/"right".
-      if (frame.rawLeft) frame.rawLeft.forEach(p => drawPoint(p, "#C98A3F"));
-      if (frame.rawRight) frame.rawRight.forEach(p => drawPoint(p, "#6FA98A"));
-      result.faceLandmarks?.[0]?.forEach(p => drawPoint(p, "#B15D8E"));
+      try {
+        const result = landmarker.detectForVideo(videoEl, now);
+        const frame = extractFrame(result, mirrorFix);
 
-      liveBuffer.push({ t: performance.now(), frame });
-      const cutoff = performance.now() - Math.max(CAPTURE_MS, MATCH_WINDOW_MS) - 200;
-      liveBuffer = liveBuffer.filter(f => f.t >= cutoff);
+        ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+        result.poseLandmarks?.[0]?.forEach(p => drawPoint(p, "#2F7A78"));
+        // Colors reflect the SAME assignment logic used for recording/matching
+        // (pose-wrist proximity when available) — what you see here is what
+        // actually gets tagged as "left"/"right".
+        if (frame.rawLeft) frame.rawLeft.forEach(p => drawPoint(p, "#C98A3F"));
+        if (frame.rawRight) frame.rawRight.forEach(p => drawPoint(p, "#6FA98A"));
+        result.faceLandmarks?.[0]?.forEach(p => drawPoint(p, "#B15D8E"));
+
+        liveBuffer.push({ t: now, frame });
+        const cutoff = now - Math.max(CAPTURE_MS, MATCH_WINDOW_MS) - 200;
+        liveBuffer = liveBuffer.filter(f => f.t >= cutoff);
+      } catch (err) {
+        console.warn("Landmark detection frame skipped:", err);
+      }
     }
     rafHandle = requestAnimationFrame(loop);
   }
 
   async function init() {
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: canvasEl.width, height: canvasEl.height }, audio: false });
-    videoEl.srcObject = stream;
-    await new Promise(r => (videoEl.onloadedmetadata = r));
+    if (initialized) return;
+    if (initializing) return initializing;
 
-    const fileset = await FilesetResolver.forVisionTasks(
-      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.17/wasm"
-    );
-    landmarker = await HolisticLandmarker.createFromOptions(fileset, {
-      baseOptions: {
-        modelAssetPath: "https://storage.googleapis.com/mediapipe-models/holistic_landmarker/holistic_landmarker/float16/latest/holistic_landmarker.task",
-        delegate: "GPU"
-      },
-      runningMode: "VIDEO",
-      minFaceDetectionConfidence: 0.5,
-      minHandLandmarksConfidence: 0.5,
-      minPoseDetectionConfidence: 0.5
-    });
+    initializing = (async () => {
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error("Camera API unavailable (ensure HTTPS and browser permissions)");
+        }
 
-    onStatus("Camera ready", "ok");
-    loop();
+        onStatus("Requesting camera access…");
+        let stream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { width: { ideal: canvasEl.width }, height: { ideal: canvasEl.height }, facingMode: "user" },
+            audio: false
+          });
+        } catch (constraintErr) {
+          if (constraintErr.name === "OverconstrainedError" || constraintErr.name === "ConstraintNotSatisfiedError") {
+            stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+          } else {
+            throw constraintErr;
+          }
+        }
+
+        if (videoEl.srcObject) {
+          videoEl.srcObject.getTracks().forEach(t => t.stop());
+        }
+
+        await new Promise((resolve, reject) => {
+          const cleanup = () => {
+            videoEl.removeEventListener("loadedmetadata", onReady);
+            videoEl.removeEventListener("error", onErr);
+          };
+          const onReady = () => {
+            cleanup();
+            resolve();
+          };
+          const onErr = () => {
+            cleanup();
+            reject(new Error("Could not load webcam video stream"));
+          };
+          videoEl.addEventListener("loadedmetadata", onReady, { once: true });
+          videoEl.addEventListener("error", onErr, { once: true });
+          videoEl.srcObject = stream;
+          if (videoEl.readyState >= 1) onReady();
+        });
+
+        await videoEl.play().catch(() => {});
+
+        if (!landmarker) {
+          onStatus("Loading hand & pose tracking model…");
+          const fileset = await FilesetResolver.forVisionTasks(
+            "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.17/wasm"
+          );
+          const modelAssetPath = "https://storage.googleapis.com/mediapipe-models/holistic_landmarker/holistic_landmarker/float16/latest/holistic_landmarker.task";
+          try {
+            landmarker = await HolisticLandmarker.createFromOptions(fileset, {
+              baseOptions: { modelAssetPath, delegate: "GPU" },
+              runningMode: "VIDEO",
+              minFaceDetectionConfidence: 0.5,
+              minHandLandmarksConfidence: 0.5,
+              minPoseDetectionConfidence: 0.5
+            });
+          } catch (gpuErr) {
+            console.warn("MediaPipe GPU delegate unavailable, falling back to CPU:", gpuErr);
+            landmarker = await HolisticLandmarker.createFromOptions(fileset, {
+              baseOptions: { modelAssetPath, delegate: "CPU" },
+              runningMode: "VIDEO",
+              minFaceDetectionConfidence: 0.5,
+              minHandLandmarksConfidence: 0.5,
+              minPoseDetectionConfidence: 0.5
+            });
+          }
+        }
+
+        initialized = true;
+        onStatus("Camera ready", "ok");
+        if (!rafHandle) loop();
+      } finally {
+        initializing = null;
+      }
+    })();
+
+    return initializing;
   }
 
   // Returns the best-matching word AND how convincingly it won against the

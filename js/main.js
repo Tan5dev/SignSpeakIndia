@@ -273,12 +273,47 @@ const engine = createRecognitionEngine({
   }
 });
 
-engine.init().then(() => {
-  matchToggle.disabled = false;
-  recordBtn.disabled = false;
-}).catch(err => {
-  camStatus.textContent = "Camera setup failed: " + err.message;
-  camStatus.className = "status-line warn";
+const retryCameraBtn = document.getElementById("retryCameraBtn");
+let cameraReady = false;
+
+function formatCameraError(err) {
+  if (!err) return "Unknown error";
+  if (err.name === "NotAllowedError" || err.name === "PermissionDeniedError") {
+    return "Permission denied — allow camera access in browser/site settings and click Retry Camera";
+  }
+  if (err.name === "NotFoundError" || err.name === "DevicesNotFoundError") {
+    return "No webcam found — connect a camera and click Retry Camera";
+  }
+  if (err.name === "NotReadableError" || err.name === "TrackStartError") {
+    return "Camera is in use by another app — close it and click Retry Camera";
+  }
+  return err.message || String(err);
+}
+
+async function initCamera() {
+  if (cameraReady) return;
+  if (retryCameraBtn) retryCameraBtn.hidden = true;
+  try {
+    await engine.init();
+    cameraReady = true;
+    matchToggle.disabled = false;
+    recordBtn.disabled = false;
+    if (retryCameraBtn) retryCameraBtn.hidden = true;
+  } catch (err) {
+    camStatus.textContent = "Camera setup failed: " + formatCameraError(err);
+    camStatus.className = "status-line warn";
+    if (retryCameraBtn) retryCameraBtn.hidden = false;
+  }
+}
+
+initCamera();
+if (retryCameraBtn) {
+  retryCameraBtn.addEventListener("click", () => {
+    initCamera();
+  });
+}
+window.addEventListener("signspeak:ensure-camera", () => {
+  if (!cameraReady) initCamera();
 });
 
 // --- Mirror-fix (fallback only — pose-based hand identity is primary; see

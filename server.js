@@ -19,5 +19,5 @@ app.use((req, res, next) => {
 });
 
 app.listen(PORT, HOST, () => {
-  console.log(`Sixth-Sense server listening on http://${HOST}:${PORT}`);
+  console.log(`SignSpeak India server listening on http://${HOST}:${PORT}`);
 });
