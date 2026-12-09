@@ -1,0 +1,15 @@
+{
+  "name": "sixth-sense",
+  "version": "1.0.0",
+  "description": "Sixth-Sense — Two-Way Indian Sign Language (ISL) Translator",
+  "type": "module",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "build": "node --check server.js && node --check js/main.js",
+    "lint": "node --check server.js && node --check js/config.js && node --check js/storage.js && node --check js/recognition.js && node --check js/translate.js && node --check js/speech.js && node --check js/playback.js && node --check js/main.js"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}
