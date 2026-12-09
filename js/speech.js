@@ -1,15 +1,25 @@
 // ---------------------------------------------------------------------------
 // Speech — STT always via the browser's built-in Web Speech API (already
 // reliable, free, no setup). TTS defaults to whatever voices the browser/OS
-// has installed, with Bhashini as an optional higher-coverage engine (returns
-// real generated audio for any of its supported languages, regardless of
-// what's installed locally) when credentials are present in Settings.
+// has installed (with selectable English voices/accents & speech rate), and
+// Bhashini as an optional higher-coverage engine when credentials are present.
 // ---------------------------------------------------------------------------
 
 const BHASHINI_CONFIG_URL = "https://meity-auth.ulcacontrib.org/ulca/apis/v0/model/getModelsPipeline";
 const BHASHINI_PIPELINE_ID = "64392f96daac500b55c543cd";
 
 const SpeechRecognitionImpl = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+export const ENGLISH_LOCALE_PRESETS = [
+  { locale: "en-IN", label: "English (India — en-IN)" },
+  { locale: "en-US", label: "English (United States — en-US)" },
+  { locale: "en-GB", label: "English (United Kingdom — en-GB)" },
+  { locale: "en-AU", label: "English (Australia — en-AU)" },
+  { locale: "en-CA", label: "English (Canada — en-CA)" },
+  { locale: "en-IE", label: "English (Ireland — en-IE)" },
+  { locale: "en-NZ", label: "English (New Zealand — en-NZ)" },
+  { locale: "en-ZA", label: "English (South Africa — en-ZA)" }
+];
 
 /**
  * @param {(finalText:string) => void} onResult
@@ -49,9 +59,39 @@ export function isSTTSupported() {
 // ---------------------------------------------------------------------------
 
 let voiceCache = [];
-function refreshVoices() { voiceCache = speechSynthesis.getVoices(); }
-speechSynthesis.onvoiceschanged = refreshVoices;
-refreshVoices();
+const voiceListeners = new Set();
+
+function refreshVoices() {
+  if (!("speechSynthesis" in window)) return;
+  voiceCache = speechSynthesis.getVoices();
+  voiceListeners.forEach(cb => {
+    try { cb(voiceCache); } catch { /* ignore listener error */ }
+  });
+}
+
+if ("speechSynthesis" in window) {
+  speechSynthesis.onvoiceschanged = refreshVoices;
+  refreshVoices();
+}
+
+export function onVoicesChanged(callback) {
+  voiceListeners.add(callback);
+  if (voiceCache.length > 0) callback(voiceCache);
+  return () => voiceListeners.delete(callback);
+}
+
+export function getEnglishVoices() {
+  const enVoices = voiceCache.filter(v => (v.lang || "").toLowerCase().startsWith("en"));
+  const priority = ["en-IN", "en-US", "en-GB", "en-AU", "en-CA"];
+  return [...enVoices].sort((a, b) => {
+    const ai = priority.indexOf(a.lang);
+    const bi = priority.indexOf(b.lang);
+    const pa = ai === -1 ? 99 : ai;
+    const pb = bi === -1 ? 99 : bi;
+    if (pa !== pb) return pa - pb;
+    return a.name.localeCompare(b.name);
+  });
+}
 
 function findBrowserVoice(locale) {
   return voiceCache.find(v => v.lang === locale) || voiceCache.find(v => v.lang.startsWith(locale.split("-")[0]));
@@ -61,11 +101,32 @@ export function hasBrowserVoiceFor(locale) {
   return !!findBrowserVoice(locale);
 }
 
-function speakViaBrowser(text, locale) {
+function speakViaBrowser(text, locale, options = {}) {
+  if (!("speechSynthesis" in window)) return;
   const utter = new SpeechSynthesisUtterance(text);
-  const voice = findBrowserVoice(locale);
-  if (voice) { utter.voice = voice; utter.lang = voice.lang; }
-  else { utter.lang = locale; }
+
+  let chosenVoice = null;
+  if (options.voiceURI) {
+    chosenVoice = voiceCache.find(v => v.voiceURI === options.voiceURI) || null;
+  }
+  if (!chosenVoice) {
+    chosenVoice = findBrowserVoice(options.localeOverride || locale);
+  }
+
+  if (chosenVoice) {
+    utter.voice = chosenVoice;
+    utter.lang = chosenVoice.lang;
+  } else {
+    utter.lang = options.localeOverride || locale;
+  }
+
+  if (typeof options.rate === "number" && options.rate > 0) {
+    utter.rate = options.rate;
+  }
+  if (typeof options.pitch === "number" && options.pitch > 0) {
+    utter.pitch = options.pitch;
+  }
+
   speechSynthesis.cancel();
   speechSynthesis.speak(utter);
 }
@@ -107,11 +168,13 @@ async function speakViaBhashini(text, langCode, userId, apiKey) {
  * @param {string} locale - e.g. "hi-IN" (used for browser fallback)
  * @param {string} langCode - e.g. "hi" (used for Bhashini)
  * @param {{bhashiniUserId:string, bhashiniApiKey:string}} apiSettings
+ * @param {{voiceURI?:string, localeOverride?:string, rate?:number, pitch?:number}} [options]
  */
-export async function speak(text, locale, langCode, apiSettings) {
+export async function speak(text, locale, langCode, apiSettings, options = {}) {
   if (!text) return;
+  const forceBrowserVoice = Boolean(options.voiceURI || options.localeOverride);
   const hasBhashini = apiSettings?.bhashiniUserId && apiSettings?.bhashiniApiKey;
-  if (hasBhashini) {
+  if (hasBhashini && !forceBrowserVoice) {
     try {
       await speakViaBhashini(text, langCode, apiSettings.bhashiniUserId, apiSettings.bhashiniApiKey);
       return "Bhashini";
@@ -119,6 +182,6 @@ export async function speak(text, locale, langCode, apiSettings) {
       console.warn("Bhashini TTS failed, falling back to browser voice:", err.message);
     }
   }
-  speakViaBrowser(text, locale);
+  speakViaBrowser(text, locale, options);
   return "Browser (fallback)";
 }

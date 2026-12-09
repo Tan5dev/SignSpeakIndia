@@ -47,7 +47,7 @@
       <button type="button" class="nav-link active" data-view-target="home">Home</button>
       <button type="button" class="nav-link" data-view-target="translator" data-switch-tab="sign-to-voice">Live Translator</button>
       <button type="button" class="nav-link" data-view-target="translator" data-switch-tab="voice-to-sign">Speech to Sign</button>
-      <a href="#how-it-works" class="nav-link" data-home-scroll="how-it-works">How It Works</a>
+      <button type="button" class="nav-link" data-view-target="how">How It Works</button>
       <button type="button" class="nav-link" id="settingsBtn" aria-label="Settings" title="Train Signs &amp; Settings">Train &amp; Settings</button>
     </nav>
 
@@ -199,16 +199,137 @@
       <div class="library-banner" id="library-banner">
         <div class="library-banner-copy">
           <h3>Learn &amp; Train Indian Sign Language Signs</h3>
-          <p>Explore everyday greetings, emergency phrases, and A–Z / 0–10 signs, record 2-second custom takes, and manage your JSON training data in the browser.</p>
+          <p>Explore everyday greetings, emergency phrases, and A–Z / 0–10 signs, record custom takes, and manage your JSON training data in the browser.</p>
         </div>
         <div class="library-banner-actions">
           <button type="button" class="btn-library-outline" data-open-settings>Open Sign Trainer</button>
-          <button type="button" class="btn-library-link" data-view-target="translator" data-switch-tab="sign-to-voice">Open Translator</button>
+          <button type="button" class="btn-library-link" data-view-target="how">How It Works Guide</button>
         </div>
       </div>
     </div>
   </section>
 </div>
+
+<!-- =========================================================================
+     PAGE 2: HOW IT WORKS & USER GUIDE VIEW
+     ========================================================================= -->
+<section class="page-view guide-page" id="view-how">
+  <div class="container">
+    <div class="guide-hero">
+      <span class="eyebrow">Simple Architecture &amp; User Guide</span>
+      <h1>How SignSpeak India Works</h1>
+      <p>Everything runs privately in your browser — no video is ever sent to a server. Here is how the translation pipeline works behind the scenes and how to use it in three easy steps.</p>
+    </div>
+
+    <div class="guide-block">
+      <div class="guide-block-head">
+        <h2>The 4-Step Processing Pipeline</h2>
+        <p>From webcam capture to spoken words and reverse sign playback.</p>
+      </div>
+      <div class="guide-grid-2">
+        <article class="feature-card">
+          <div class="feature-top">
+            <span class="feature-step">01. Camera &amp; Landmarks</span>
+            <svg class="feature-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          </div>
+          <h3>543-Point Browser Tracking</h3>
+          <p>MediaPipe Holistic tracks both hands, upper-body pose, and facial landmarks directly on your device. Left and right hands are identified automatically by proximity to your pose wrists.</p>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-top">
+            <span class="feature-step">02. Normalization &amp; Tagging</span>
+            <svg class="feature-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/></svg>
+          </div>
+          <h3>Size &amp; Position Independent</h3>
+          <p>Each hand is scaled relative to its own wrist and palm size so signs work near or far from the camera. Only the tagged parts (right hand, left hand, or face) are scored during matching.</p>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-top">
+            <span class="feature-step">03. DTW Sign Matching</span>
+            <svg class="feature-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </div>
+          <h3>Dynamic Time Warping</h3>
+          <p>Live hand movements are compared against your saved sign references using DTW, which handles natural differences in signing speed and only accepts a sign if it clearly beats all alternatives.</p>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-top">
+            <span class="feature-step">04. Translation &amp; Playback</span>
+            <svg class="feature-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          </div>
+          <h3>Voice Output &amp; Sign Skeletons</h3>
+          <p>Recognized text can be spoken in multiple English voices or translated into 18+ languages (via Bhashini, Chrome on-device AI, or MyMemory). Spoken English plays back as animated sign skeletons.</p>
+        </article>
+      </div>
+    </div>
+
+    <div class="guide-block">
+      <div class="guide-block-head">
+        <h2>How to Use SignSpeak India</h2>
+        <p>Quick step-by-step instructions for both translation directions and custom sign training.</p>
+      </div>
+      <div class="feature-grid">
+        <article class="feature-card">
+          <div class="feature-top">
+            <span class="feature-step">Guide 01</span>
+            <span class="guide-badge">ISL → English</span>
+          </div>
+          <h3>Translate Signs to Speech</h3>
+          <ol class="guide-steps">
+            <li>Open <strong>Live Translator</strong> and allow camera access when prompted.</li>
+            <li>Click <strong>▶ Start Recognizing</strong> and sign clearly in front of the camera.</li>
+            <li>Words build inside <strong>Recognized Output</strong> (you can edit the text freely).</li>
+            <li>Choose an <strong>English Voice</strong> and <strong>Speech Rate</strong>, or pick a target language and click <strong>🔊 Listen</strong>.</li>
+          </ol>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-top">
+            <span class="feature-step">Guide 02</span>
+            <span class="guide-badge">Speech → ISL</span>
+          </div>
+          <h3>Play Speech as Sign Language</h3>
+          <ol class="guide-steps">
+            <li>Open <strong>Speech to Sign</strong> (or switch to the <strong>English → ISL</strong> tab).</li>
+            <li>Click <strong>🎤 Speak</strong> to use your microphone, or type a sentence using trained words (e.g. <code>HELLO HELP WATER</code>).</li>
+            <li>Check the word chips below the box — cyan chips are ready to animate.</li>
+            <li>Click <strong>▶ Play in Sign Language</strong> to watch the animated sign sequence.</li>
+          </ol>
+        </article>
+
+        <article class="feature-card">
+          <div class="feature-top">
+            <span class="feature-step">Guide 03</span>
+            <span class="guide-badge">Train &amp; Data</span>
+          </div>
+          <h3>Train Custom Signs</h3>
+          <ol class="guide-steps">
+            <li>Click <strong>Train &amp; Settings</strong> (the camera stays clear so you can see yourself).</li>
+            <li>Pick a word or add a custom word, then tag <strong>Right hand</strong>, <strong>Left hand</strong>, or <strong>Face</strong>.</li>
+            <li>Choose a <strong>Recording duration</strong> (1.5s–10s) and click <strong>● Record Reference</strong>.</li>
+            <li>Record <strong>2–3 takes</strong> per sign for best accuracy, and back up anytime with <strong>Export JSON</strong>.</li>
+          </ol>
+        </article>
+      </div>
+    </div>
+
+    <div class="library-banner guide-cta-banner">
+      <div class="library-banner-copy">
+        <h3>Ready to Start Translating?</h3>
+        <p>Jump straight into the Live Translator to test sign recognition, try Speech to Sign playback, or record your own signs.</p>
+      </div>
+      <div class="library-banner-actions">
+        <button type="button" class="btn-primary-cta" data-view-target="translator" data-switch-tab="sign-to-voice">
+          <span>Open Live Translator</span>
+          <span aria-hidden="true">→</span>
+        </button>
+        <button type="button" class="btn-secondary-cta" data-view-target="translator" data-switch-tab="voice-to-sign">Speech to Sign</button>
+      </div>
+    </div>
+  </div>
+</section>
 
 <!-- =========================================================================
      PAGE 2: LIVE TRANSLATOR WORKSPACE VIEW (Matches second screenshot aesthetic
@@ -280,6 +401,22 @@
               <div class="tts-header">
                 <span class="tts-label">Translation &amp; Speech Synthesis</span>
                 <div class="status-line" id="translateSignStatus"></div>
+              </div>
+              <div class="tts-voice-row">
+                <div>
+                  <label for="englishVoiceSelect">English Voice</label>
+                  <select id="englishVoiceSelect" aria-label="English voice"></select>
+                </div>
+                <div>
+                  <label for="speechRateSelect">Speech Rate</label>
+                  <select id="speechRateSelect" aria-label="Speech rate">
+                    <option value="0.75">0.75x (Slow)</option>
+                    <option value="0.9">0.90x (Clear)</option>
+                    <option value="1" selected>1.00x (Normal)</option>
+                    <option value="1.15">1.15x (Brisk)</option>
+                    <option value="1.3">1.30x (Fast)</option>
+                  </select>
+                </div>
               </div>
               <div class="row action-toolbar">
                 <div class="lang-select-wrap">
@@ -356,7 +493,7 @@
         <button type="button" class="footer-link-btn" data-view-target="home">Home</button>
         <button type="button" class="footer-link-btn" data-view-target="translator" data-switch-tab="sign-to-voice">Live Translator</button>
         <button type="button" class="footer-link-btn" data-view-target="translator" data-switch-tab="voice-to-sign">Speech to Sign</button>
-        <a href="#how-it-works" class="footer-link-btn" data-home-scroll="how-it-works">How It Works</a>
+        <button type="button" class="footer-link-btn" data-view-target="how">How It Works</button>
         <button type="button" class="footer-link-btn" data-open-settings>Train New Signs</button>
         <button type="button" class="footer-link-btn" data-open-settings>Bhashini Settings</button>
         <button type="button" class="footer-link-btn" data-open-settings>Export / Import JSON</button>
@@ -418,6 +555,19 @@
   <label class="checkline"><input type="checkbox" id="tagRight" checked> Right hand matters</label>
   <label class="checkline"><input type="checkbox" id="tagLeft" checked> Left hand matters</label>
   <label class="checkline"><input type="checkbox" id="tagFace"> Face / head position matters</label>
+  <div class="row row-spaced">
+    <div class="field-grow">
+      <label for="recordDuration">Recording duration</label>
+      <select id="recordDuration">
+        <option value="1500">1.5 seconds (Quick)</option>
+        <option value="2000" selected>2 seconds (Default)</option>
+        <option value="3000">3 seconds</option>
+        <option value="5000">5 seconds</option>
+        <option value="8000">8 seconds</option>
+        <option value="10000">10 seconds</option>
+      </select>
+    </div>
+  </div>
   <div class="row row-tight">
     <button id="recordBtn" class="primary" disabled>● Record Reference (2s)</button>
   </div>
@@ -446,6 +596,7 @@
 <script>
   (() => {
     const homeView = document.getElementById("view-home");
+    const howView = document.getElementById("view-how");
     const translatorView = document.getElementById("view-translator");
     const navButtons = document.querySelectorAll(".main-nav .nav-link");
 
@@ -455,6 +606,7 @@
         const t = btn.getAttribute("data-switch-tab");
         let isActive = false;
         if (targetView === "home" && v === "home") isActive = true;
+        if (targetView === "how" && v === "how") isActive = true;
         if (targetView === "translator" && v === "translator" && t === tabName) isActive = true;
         btn.classList.toggle("active", isActive);
       });
@@ -462,11 +614,15 @@
 
     function showView(viewName, tabName) {
       const isHome = viewName === "home";
+      const isHow = viewName === "how";
+      const isTranslator = viewName === "translator";
+
       homeView.classList.toggle("active", isHome);
-      translatorView.classList.toggle("active", !isHome);
+      if (howView) howView.classList.toggle("active", isHow);
+      translatorView.classList.toggle("active", isTranslator);
 
       let activeTab = tabName;
-      if (!isHome) {
+      if (isTranslator) {
         if (!activeTab) {
           const current = document.querySelector(".tab-btn.active");
           activeTab = current ? current.dataset.tab : "sign-to-voice";
@@ -488,18 +644,6 @@
         const target = el.getAttribute("data-view-target");
         const tab = el.getAttribute("data-switch-tab");
         showView(target, tab);
-      });
-    });
-
-    document.querySelectorAll("[data-home-scroll]").forEach((el) => {
-      el.addEventListener("click", (e) => {
-        e.preventDefault();
-        const sectionId = el.getAttribute("data-home-scroll");
-        homeView.classList.add("active");
-        translatorView.classList.remove("active");
-        navButtons.forEach((b) => b.classList.toggle("active", b === el));
-        const section = document.getElementById(sectionId);
-        if (section) section.scrollIntoView({ behavior: "smooth", block: "start" });
       });
     });
 

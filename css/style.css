@@ -534,6 +534,99 @@ main.page-view.active {
   color: var(--ink);
 }
 
+/* ---------------------------------------------------------------- HOW IT WORKS PAGE */
+
+.guide-page {
+  padding: 44px 0 72px;
+}
+
+.guide-hero {
+  margin-bottom: 40px;
+}
+
+.guide-hero h1 {
+  font-size: clamp(28px, 3.4vw, 38px);
+  font-weight: 800;
+  line-height: 1.15;
+  margin-bottom: 12px;
+}
+
+.guide-hero p {
+  margin: 0;
+  font-size: 15px;
+  color: var(--ink-secondary);
+  max-width: 680px;
+  line-height: 1.6;
+}
+
+.guide-block {
+  margin-bottom: 42px;
+}
+
+.guide-block-head {
+  margin-bottom: 20px;
+}
+
+.guide-block-head h2 {
+  font-size: 22px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.guide-block-head p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-secondary);
+}
+
+.guide-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
+}
+
+.guide-badge {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--cyan-secondary);
+}
+
+.guide-steps {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--ink-secondary);
+  font-size: 13.5px;
+  line-height: 1.6;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.guide-steps strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.guide-steps code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  color: var(--cyan-secondary);
+}
+
+.guide-cta-banner {
+  margin-top: 12px;
+}
+
+@media (max-width: 980px) {
+  .guide-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ---------------------------------------------------------------- PAGE 2: LIVE TRANSLATOR */
 
 main#view-translator {
@@ -773,6 +866,19 @@ main#view-translator {
   font-size: 12.5px;
   font-weight: 600;
   color: var(--cyan);
+}
+
+.tts-voice-row {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+@media (max-width: 560px) {
+  .tts-voice-row {
+    grid-template-columns: 1fr;
+  }
 }
 
 .btn-sm {

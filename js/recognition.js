@@ -205,6 +205,7 @@ export function createRecognitionEngine({ videoEl, canvasEl, getReferences, onRe
   let initializing = null;
   let initialized = false;
   let lastDetectTs = -1;
+  let activeCaptureMs = CAPTURE_MS;
 
   function drawPoint(p, color) {
     ctx.fillStyle = color;
@@ -233,7 +234,7 @@ export function createRecognitionEngine({ videoEl, canvasEl, getReferences, onRe
         result.faceLandmarks?.[0]?.forEach(p => drawPoint(p, "#B15D8E"));
 
         liveBuffer.push({ t: now, frame });
-        const cutoff = now - Math.max(CAPTURE_MS, MATCH_WINDOW_MS) - 200;
+        const cutoff = now - Math.max(activeCaptureMs, CAPTURE_MS, MATCH_WINDOW_MS) - 200;
         liveBuffer = liveBuffer.filter(f => f.t >= cutoff);
       } catch (err) {
         console.warn("Landmark detection frame skipped:", err);
@@ -359,15 +360,23 @@ export function createRecognitionEngine({ videoEl, canvasEl, getReferences, onRe
     return { word: best.word, dist: best.dist, runnerUpDist: runnerUp ? runnerUp.dist : Infinity };
   }
 
-  async function recordReference(word, meta) {
+  async function recordReference(word, meta, durationMs = CAPTURE_MS) {
     if (!meta.right && !meta.left) {
       onStatus("Tag at least one hand as relevant before recording", "warn");
       return false;
     }
-    onStatus(`Recording "${word}"…`, "rec");
+    const captureMs = Number(durationMs) > 0 ? Number(durationMs) : CAPTURE_MS;
+    const secsLabel = (captureMs / 1000).toFixed(captureMs % 1000 === 0 ? 0 : 1);
+    activeCaptureMs = Math.max(CAPTURE_MS, captureMs);
+    onStatus(`Recording "${word}" (${secsLabel}s)…`, "rec");
     const startT = performance.now();
-    await new Promise(r => setTimeout(r, CAPTURE_MS));
-    const frames = liveBuffer.filter(f => f.t >= startT).map(f => f.frame);
+    let frames = [];
+    try {
+      await new Promise(r => setTimeout(r, captureMs));
+      frames = liveBuffer.filter(f => f.t >= startT).map(f => f.frame);
+    } finally {
+      activeCaptureMs = CAPTURE_MS;
+    }
 
     const rightOk = !meta.right || frames.some(f => f.right);
     const leftOk = !meta.left || frames.some(f => f.left);

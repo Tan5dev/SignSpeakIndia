@@ -19,7 +19,10 @@ import {
 } from "./storage.js";
 import { createRecognitionEngine } from "./recognition.js";
 import { translateText } from "./translate.js";
-import { createSpeechRecognizer, isSTTSupported, speak } from "./speech.js";
+import {
+  createSpeechRecognizer, isSTTSupported, speak,
+  ENGLISH_LOCALE_PRESETS, getEnglishVoices, onVoicesChanged
+} from "./speech.js";
 import { createPlaybackEngine } from "./playback.js";
 
 /* =============================================================================
@@ -339,6 +342,18 @@ matchToggle.addEventListener("click", () => {
   }
 });
 
+const recordDurationSelect = document.getElementById("recordDuration");
+function syncRecordButtonLabel() {
+  if (!recordDurationSelect) return;
+  const ms = Number(recordDurationSelect.value) || 2000;
+  const label = (ms / 1000).toFixed(ms % 1000 === 0 ? 0 : 1);
+  recordBtn.textContent = `● Record Reference (${label}s)`;
+}
+if (recordDurationSelect) {
+  syncRecordButtonLabel();
+  recordDurationSelect.addEventListener("change", syncRecordButtonLabel);
+}
+
 recordBtn.addEventListener("click", async () => {
   recordBtn.disabled = true;
   const word = wordSelect.value;
@@ -347,7 +362,8 @@ recordBtn.addEventListener("click", async () => {
     left: document.getElementById("tagLeft").checked,
     face: document.getElementById("tagFace").checked
   };
-  await engine.recordReference(word, meta);
+  const durationMs = recordDurationSelect ? Number(recordDurationSelect.value) || 2000 : 2000;
+  await engine.recordReference(word, meta, durationMs);
   refreshRefList();
   recordBtn.disabled = false;
 });
@@ -357,8 +373,76 @@ document.getElementById("clearRecognizedBtn").addEventListener("click", () => {
   recognizedText.value = "";
 });
 
+const englishVoiceSelect = document.getElementById("englishVoiceSelect");
+const speechRateSelect = document.getElementById("speechRateSelect");
+const ENGLISH_VOICE_KEY = "sixthsense_english_voice";
+const SPEECH_RATE_KEY = "sixthsense_speech_rate";
+
+function populateEnglishVoices() {
+  if (!englishVoiceSelect) return;
+  const savedChoice = localStorage.getItem(ENGLISH_VOICE_KEY) || englishVoiceSelect.value || "locale:en-IN";
+  englishVoiceSelect.innerHTML = "";
+
+  const voices = getEnglishVoices();
+  if (voices.length > 0) {
+    const installedGroup = document.createElement("optgroup");
+    installedGroup.label = "Installed Browser Voices";
+    voices.forEach(v => {
+      const opt = document.createElement("option");
+      opt.value = `voice:${v.voiceURI}`;
+      opt.textContent = `${v.name} (${v.lang})`;
+      installedGroup.appendChild(opt);
+    });
+    englishVoiceSelect.appendChild(installedGroup);
+  }
+
+  const presetGroup = document.createElement("optgroup");
+  presetGroup.label = "English Regional Accents";
+  ENGLISH_LOCALE_PRESETS.forEach(p => {
+    const opt = document.createElement("option");
+    opt.value = `locale:${p.locale}`;
+    opt.textContent = p.label;
+    presetGroup.appendChild(opt);
+  });
+  englishVoiceSelect.appendChild(presetGroup);
+
+  const hasSaved = [...englishVoiceSelect.options].some(o => o.value === savedChoice);
+  if (hasSaved) {
+    englishVoiceSelect.value = savedChoice;
+  } else if (voices.length > 0) {
+    englishVoiceSelect.selectedIndex = 0;
+  }
+}
+
+if (englishVoiceSelect) {
+  populateEnglishVoices();
+  onVoicesChanged(populateEnglishVoices);
+  englishVoiceSelect.addEventListener("change", () => {
+    localStorage.setItem(ENGLISH_VOICE_KEY, englishVoiceSelect.value);
+  });
+}
+
+if (speechRateSelect) {
+  const savedRate = localStorage.getItem(SPEECH_RATE_KEY);
+  if (savedRate) speechRateSelect.value = savedRate;
+  speechRateSelect.addEventListener("change", () => {
+    localStorage.setItem(SPEECH_RATE_KEY, speechRateSelect.value);
+  });
+}
+
+function getEnglishSpeechOptions() {
+  const selection = englishVoiceSelect?.value || "locale:en-IN";
+  const rate = speechRateSelect ? Number(speechRateSelect.value) || 1 : 1;
+  if (selection.startsWith("voice:")) {
+    return { voiceURI: selection.slice("voice:".length), rate };
+  }
+  const locale = selection.startsWith("locale:") ? selection.slice("locale:".length) : "en-IN";
+  return { localeOverride: locale, rate };
+}
+
 document.getElementById("listenOgBtn").addEventListener("click", () => {
-  speak(recognizedText.value.trim(), "en-IN", "en", apiSettings);
+  const opts = getEnglishSpeechOptions();
+  speak(recognizedText.value.trim(), opts.localeOverride || "en-IN", "en", apiSettings, opts);
 });
 
 document.getElementById("listenTranslatedSignBtn").addEventListener("click", async () => {
@@ -375,7 +459,8 @@ document.getElementById("listenTranslatedSignBtn").addEventListener("click", asy
     translatedBox.value = translated;
     status.textContent = `Translated via ${usedEngine}`;
     status.className = "status-line ok";
-    await speak(translated, lang.ttsLocale, code, apiSettings);
+    const rate = speechRateSelect ? Number(speechRateSelect.value) || 1 : 1;
+    await speak(translated, lang.ttsLocale, code, apiSettings, code === "en" ? getEnglishSpeechOptions() : { rate });
   } catch (err) {
     status.textContent = "Translation failed: " + err.message;
     status.className = "status-line warn";
