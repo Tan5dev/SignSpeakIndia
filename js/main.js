@@ -34,7 +34,7 @@ import { createPlaybackEngine } from "./playback.js";
    variable is what lets, say, an Import JSON action be immediately visible
    to the recognition engine without re-creating it.
    ============================================================================= */
-let { references, wasIncompatible } = loadReferences();
+let { references, wasIncompatible } = await loadReferences();
 
 // apiSettings depends on an optional dynamic import (local-config.js) inside
 // loadApiSettings(), so this is a top-level await — supported natively by
@@ -49,7 +49,7 @@ let apiSettings = await loadApiSettings();
 const preset = await loadPresetReferencesIfEmpty(references);
 if (preset) {
   references = preset;
-  saveReferences(references);
+  await saveReferences(references);
 }
 
 // Vocabulary = the base list in config.js, plus/minus this browser's own
@@ -98,20 +98,20 @@ document.getElementById("exportBtn").addEventListener("click", () => {
   const blob = new Blob([JSON.stringify(references)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
-  a.href = url; a.download = "sixthsense_references.json"; a.click();
+  a.href = url; a.download = "signspeak_india_references.json"; a.click();
   URL.revokeObjectURL(url);
 });
 document.getElementById("importInput").addEventListener("change", async (e) => {
   const file = e.target.files[0];
   if (!file) return;
   references = JSON.parse(await file.text());
-  saveReferences(references);
+  await saveReferences(references);
   refreshRefList();
 });
-document.getElementById("clearAllBtn").addEventListener("click", () => {
+document.getElementById("clearAllBtn").addEventListener("click", async () => {
   if (confirm("Delete ALL recorded references? This can't be undone.")) {
     references = {};
-    saveReferences(references);
+    await saveReferences(references);
     refreshRefList();
   }
 });
@@ -276,60 +276,108 @@ const engine = createRecognitionEngine({
   }
 });
 
-const retryCameraBtn = document.getElementById("retryCameraBtn");
-let cameraReady = false;
+const cameraToggleBtn = document.getElementById("cameraToggleBtn");
+const cameraOverlayOnBtn = document.getElementById("cameraOverlayOnBtn");
+const cameraOffOverlay = document.getElementById("cameraOffOverlay");
 
 function formatCameraError(err) {
   if (!err) return "Unknown error";
   if (err.name === "NotAllowedError" || err.name === "PermissionDeniedError") {
-    return "Permission denied — allow camera access in browser/site settings and click Retry Camera";
+    return "Permission denied — allow camera access in browser/site settings and try again";
   }
   if (err.name === "NotFoundError" || err.name === "DevicesNotFoundError") {
-    return "No webcam found — connect a camera and click Retry Camera";
+    return "No webcam found — connect a camera and try again";
   }
   if (err.name === "NotReadableError" || err.name === "TrackStartError") {
-    return "Camera is in use by another app — close it and click Retry Camera";
+    return "Camera is in use by another app — close it and try again";
   }
   return err.message || String(err);
 }
 
-async function initCamera() {
-  if (cameraReady) return;
-  if (retryCameraBtn) retryCameraBtn.hidden = true;
-  try {
-    await engine.init();
-    cameraReady = true;
-    matchToggle.disabled = false;
-    recordBtn.disabled = false;
-    if (retryCameraBtn) retryCameraBtn.hidden = true;
-  } catch (err) {
-    camStatus.textContent = "Camera setup failed: " + formatCameraError(err);
-    camStatus.className = "status-line warn";
-    if (retryCameraBtn) retryCameraBtn.hidden = false;
+function syncCameraUi(isOn, isStarting = false) {
+  if (cameraOffOverlay) cameraOffOverlay.hidden = isOn;
+  if (cameraOverlayOnBtn) cameraOverlayOnBtn.disabled = isStarting;
+
+  if (cameraToggleBtn) {
+    cameraToggleBtn.disabled = isStarting;
+    if (isStarting) {
+      cameraToggleBtn.textContent = "Starting Camera…";
+      cameraToggleBtn.className = "ghost";
+    } else if (isOn) {
+      cameraToggleBtn.textContent = "📷 Turn Camera Off";
+      cameraToggleBtn.className = "ghost";
+    } else {
+      cameraToggleBtn.textContent = "📷 Turn Camera On";
+      cameraToggleBtn.className = "primary";
+    }
+  }
+
+  matchToggle.disabled = !isOn;
+  recordBtn.disabled = !isOn;
+  if (isOn) {
+    matchToggle.className = "primary";
+  } else {
+    matchToggle.className = "ghost";
+    matchToggle.textContent = "▶ Start Recognizing";
+    lastRecognizedWord = null;
+    liveSignLabel.textContent = "Currently signing: —";
+    liveSignLabel.className = "status-line";
   }
 }
 
-initCamera();
-if (retryCameraBtn) {
-  retryCameraBtn.addEventListener("click", () => {
-    initCamera();
+async function startCamera() {
+  if (engine.isCameraOn) return;
+  syncCameraUi(false, true);
+  try {
+    await engine.init();
+    syncCameraUi(true, false);
+  } catch (err) {
+    syncCameraUi(false, false);
+    camStatus.textContent = "Camera setup failed: " + formatCameraError(err);
+    camStatus.className = "status-line warn";
+  }
+}
+
+function turnCameraOff() {
+  engine.stopCamera();
+  syncCameraUi(false, false);
+}
+
+syncCameraUi(false, false);
+
+if (cameraToggleBtn) {
+  cameraToggleBtn.addEventListener("click", () => {
+    if (engine.isCameraOn) {
+      turnCameraOff();
+    } else {
+      startCamera();
+    }
   });
 }
-window.addEventListener("signspeak:ensure-camera", () => {
-  if (!cameraReady) initCamera();
-});
+if (cameraOverlayOnBtn) {
+  cameraOverlayOnBtn.addEventListener("click", () => {
+    startCamera();
+  });
+}
 
 // --- Mirror-fix (fallback only — pose-based hand identity is primary; see
 // recognition.js for why). Persisted per-device since the correct setting
 // depends on the specific camera/driver, not on anything about the app.
-const MIRROR_FIX_KEY = "sixthsense_mirror_fix";
+const MIRROR_FIX_KEY = "signspeak_mirror_fix";
 const mirrorFixToggle = document.getElementById("mirrorFixToggle");
-const storedMirrorFix = localStorage.getItem(MIRROR_FIX_KEY);
+const storedMirrorFix = localStorage.getItem(MIRROR_FIX_KEY) ?? (() => {
+  const legacy = localStorage.getItem("sixthsense_mirror_fix");
+  if (legacy !== null) {
+    localStorage.removeItem("sixthsense_mirror_fix");
+    try { localStorage.setItem(MIRROR_FIX_KEY, legacy); } catch { /* ignore quota */ }
+  }
+  return legacy;
+})();
 mirrorFixToggle.checked = storedMirrorFix === null ? true : storedMirrorFix === "true";
 engine.setMirrorFix(mirrorFixToggle.checked);
 mirrorFixToggle.addEventListener("change", () => {
   engine.setMirrorFix(mirrorFixToggle.checked);
-  localStorage.setItem(MIRROR_FIX_KEY, String(mirrorFixToggle.checked));
+  try { localStorage.setItem(MIRROR_FIX_KEY, String(mirrorFixToggle.checked)); } catch { /* ignore quota */ }
 });
 
 matchToggle.addEventListener("click", () => {
@@ -375,12 +423,23 @@ document.getElementById("clearRecognizedBtn").addEventListener("click", () => {
 
 const englishVoiceSelect = document.getElementById("englishVoiceSelect");
 const speechRateSelect = document.getElementById("speechRateSelect");
-const ENGLISH_VOICE_KEY = "sixthsense_english_voice";
-const SPEECH_RATE_KEY = "sixthsense_speech_rate";
+const ENGLISH_VOICE_KEY = "signspeak_english_voice";
+const SPEECH_RATE_KEY = "signspeak_speech_rate";
+
+function readPrefWithMigration(newKey, legacyKey) {
+  const cur = localStorage.getItem(newKey);
+  if (cur !== null) return cur;
+  const old = localStorage.getItem(legacyKey);
+  if (old !== null) {
+    localStorage.removeItem(legacyKey);
+    try { localStorage.setItem(newKey, old); } catch { /* ignore quota */ }
+  }
+  return old;
+}
 
 function populateEnglishVoices() {
   if (!englishVoiceSelect) return;
-  const savedChoice = localStorage.getItem(ENGLISH_VOICE_KEY) || englishVoiceSelect.value || "locale:en-IN";
+  const savedChoice = readPrefWithMigration(ENGLISH_VOICE_KEY, "sixthsense_english_voice") || englishVoiceSelect.value || "locale:en-IN";
   englishVoiceSelect.innerHTML = "";
 
   const voices = getEnglishVoices();
@@ -418,15 +477,15 @@ if (englishVoiceSelect) {
   populateEnglishVoices();
   onVoicesChanged(populateEnglishVoices);
   englishVoiceSelect.addEventListener("change", () => {
-    localStorage.setItem(ENGLISH_VOICE_KEY, englishVoiceSelect.value);
+    try { localStorage.setItem(ENGLISH_VOICE_KEY, englishVoiceSelect.value); } catch { /* ignore quota */ }
   });
 }
 
 if (speechRateSelect) {
-  const savedRate = localStorage.getItem(SPEECH_RATE_KEY);
+  const savedRate = readPrefWithMigration(SPEECH_RATE_KEY, "sixthsense_speech_rate");
   if (savedRate) speechRateSelect.value = savedRate;
   speechRateSelect.addEventListener("change", () => {
-    localStorage.setItem(SPEECH_RATE_KEY, speechRateSelect.value);
+    try { localStorage.setItem(SPEECH_RATE_KEY, speechRateSelect.value); } catch { /* ignore quota */ }
   });
 }
 

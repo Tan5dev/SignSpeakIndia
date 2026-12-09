@@ -364,17 +364,25 @@
         <div class="card live-camera-card">
           <div class="camera-toolbar">
             <div class="camera-toolbar-left">
-              <button id="matchToggle" class="primary" disabled>▶ Start Recognizing</button>
-              <button id="retryCameraBtn" class="ghost btn-sm" hidden>↻ Retry Camera</button>
+              <button id="cameraToggleBtn" class="primary">📷 Turn Camera On</button>
+              <button id="matchToggle" class="ghost" disabled>▶ Start Recognizing</button>
             </div>
             <div class="camera-meta">
-              <div class="status-line" id="camStatus">Loading camera…</div>
+              <div class="status-line" id="camStatus">Camera off</div>
             </div>
           </div>
 
           <div class="video-wrap">
             <video id="video" autoplay playsinline muted></video>
             <canvas id="overlay" width="640" height="480"></canvas>
+            <div class="camera-off-overlay" id="cameraOffOverlay">
+              <div class="camera-off-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+              </div>
+              <h4>Camera is Off</h4>
+              <p>Keep your camera off when not in use. Click below whenever you're ready to track hands or record signs.</p>
+              <button type="button" id="cameraOverlayOnBtn" class="primary">📷 Turn Camera On</button>
+            </div>
           </div>
 
           <div class="camera-footer-box">
@@ -629,9 +637,8 @@
         }
         const tabBtn = document.querySelector(`.tab-btn[data-tab="${activeTab}"]`);
         if (tabBtn) tabBtn.click();
-        window.dispatchEvent(new CustomEvent("signspeak:ensure-camera"));
         const vid = document.getElementById("video");
-        if (vid && vid.paused) vid.play().catch(() => {});
+        if (vid && vid.srcObject && vid.paused) vid.play().catch(() => {});
       }
 
       updateActiveNav(viewName, activeTab);

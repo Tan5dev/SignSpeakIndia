@@ -831,6 +831,47 @@ main#view-translator {
   pointer-events: none;
 }
 
+.camera-off-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+  background: radial-gradient(circle at 50% 35%, rgba(22, 199, 232, 0.08), #06101E 70%);
+}
+
+.camera-off-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: rgba(22, 199, 232, 0.1);
+  border: 1px solid rgba(22, 199, 232, 0.3);
+  color: var(--cyan);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 14px;
+}
+
+.camera-off-overlay h4 {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.camera-off-overlay p {
+  margin: 0 0 18px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+  max-width: 310px;
+}
+
 .camera-footer-box {
   margin-top: 14px;
   padding: 14px 16px;

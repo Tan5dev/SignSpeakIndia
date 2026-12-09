@@ -13,7 +13,81 @@
 // user-configured translation/speech API calls made elsewhere in the app.
 // =============================================================================
 
-import { STORAGE_KEYS, VOCAB as BASE_VOCAB } from "./config.js";
+import { LEGACY_STORAGE_KEYS, STORAGE_KEYS, VOCAB as BASE_VOCAB } from "./config.js";
+
+function readWithMigration(newKey, legacyKey) {
+  try {
+    const current = localStorage.getItem(newKey);
+    if (current !== null) return current;
+    const legacy = legacyKey ? localStorage.getItem(legacyKey) : null;
+    if (legacy !== null) {
+      // Remove legacy key first so copying never doubles storage usage against quota.
+      localStorage.removeItem(legacyKey);
+      try {
+        localStorage.setItem(newKey, legacy);
+      } catch (err) {
+        console.warn("Unable to write migrated preference to localStorage:", err);
+      }
+      return legacy;
+    }
+  } catch (err) {
+    console.warn("localStorage read failed:", err);
+  }
+  return null;
+}
+
+/* =============================================================================
+   IndexedDB helper (handles multi-MB reference datasets without hitting
+   localStorage's ~5MB QuotaExceededError limit)
+   ============================================================================= */
+
+const IDB_NAME = "signspeak_india_db";
+const IDB_STORE = "keyval";
+
+function openDb() {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === "undefined") {
+      reject(new Error("IndexedDB unavailable"));
+      return;
+    }
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(IDB_STORE)) {
+        db.createObjectStore(IDB_STORE);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error || new Error("IndexedDB open failed"));
+  });
+}
+
+async function idbGet(key) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, "readonly");
+    const req = tx.objectStore(IDB_STORE).get(key);
+    req.onsuccess = () => resolve(req.result ?? null);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbSet(key, value) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, "readwrite");
+    tx.objectStore(IDB_STORE).put(value, key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+function clearLegacyRefLocalStorage() {
+  try {
+    localStorage.removeItem(STORAGE_KEYS.references);
+    localStorage.removeItem(LEGACY_STORAGE_KEYS.references);
+  } catch { /* ignore */ }
+}
 
 /* =============================================================================
    1. References (recorded sign templates)
@@ -24,6 +98,7 @@ import { STORAGE_KEYS, VOCAB as BASE_VOCAB } from "./config.js";
 // few times during development (e.g. adding per-part tagging) — rather than
 // crash on an old/foreign shape, we detect it and reset cleanly.
 function isValidRefStore(refs) {
+  if (!refs || typeof refs !== "object" || Array.isArray(refs)) return false;
   for (const word in refs) {
     const takes = refs[word];
     if (!Array.isArray(takes)) return false;
@@ -34,23 +109,68 @@ function isValidRefStore(refs) {
   return true;
 }
 
-export function loadReferences() {
-  let refs = {};
+export async function loadReferences() {
+  // 1. Try IndexedDB first (primary store — supports large multi-MB datasets).
   try {
-    refs = JSON.parse(localStorage.getItem(STORAGE_KEYS.references) || "{}");
+    const idbRefs = await idbGet(STORAGE_KEYS.references);
+    if (idbRefs !== null) {
+      if (isValidRefStore(idbRefs)) {
+        clearLegacyRefLocalStorage();
+        return { references: idbRefs, wasIncompatible: false };
+      }
+      await idbSet(STORAGE_KEYS.references, {});
+      clearLegacyRefLocalStorage();
+      return { references: {}, wasIncompatible: true };
+    }
+  } catch (err) {
+    console.warn("IndexedDB load failed, falling back to localStorage:", err);
+  }
+
+  // 2. Fallback / migrate from localStorage (current or legacy key).
+  let refs = {};
+  let hadLocalData = false;
+  try {
+    const raw =
+      localStorage.getItem(STORAGE_KEYS.references) ??
+      localStorage.getItem(LEGACY_STORAGE_KEYS.references);
+    if (raw) {
+      hadLocalData = true;
+      refs = JSON.parse(raw);
+    }
   } catch {
     refs = {};
   }
-  if (!isValidRefStore(refs)) {
-    refs = {};
-    localStorage.removeItem(STORAGE_KEYS.references);
-    return { references: refs, wasIncompatible: true };
+
+  if (hadLocalData && !isValidRefStore(refs)) {
+    clearLegacyRefLocalStorage();
+    return { references: {}, wasIncompatible: true };
   }
+
+  if (hadLocalData && Object.keys(refs).length > 0) {
+    try {
+      await idbSet(STORAGE_KEYS.references, refs);
+      clearLegacyRefLocalStorage();
+    } catch { /* keep localStorage copy if IDB failed */ }
+  }
+
   return { references: refs, wasIncompatible: false };
 }
 
-export function saveReferences(refs) {
-  localStorage.setItem(STORAGE_KEYS.references, JSON.stringify(refs));
+export async function saveReferences(refs) {
+  try {
+    await idbSet(STORAGE_KEYS.references, refs);
+    clearLegacyRefLocalStorage();
+    return;
+  } catch (err) {
+    console.warn("IndexedDB save failed, trying localStorage:", err);
+  }
+
+  try {
+    localStorage.removeItem(LEGACY_STORAGE_KEYS.references);
+    localStorage.setItem(STORAGE_KEYS.references, JSON.stringify(refs));
+  } catch (err) {
+    console.warn("Reference persistence skipped (storage quota exceeded):", err);
+  }
 }
 
 /* =============================================================================
@@ -90,7 +210,7 @@ const DEFAULT_VOCAB_OVERRIDES = { added: [], removed: [] };
 
 export function loadVocabOverrides() {
   try {
-    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEYS.vocabOverrides) || "null");
+    const parsed = JSON.parse(readWithMigration(STORAGE_KEYS.vocabOverrides, LEGACY_STORAGE_KEYS.vocabOverrides) || "null");
     if (!parsed || !Array.isArray(parsed.added) || !Array.isArray(parsed.removed)) {
       return { ...DEFAULT_VOCAB_OVERRIDES };
     }
@@ -101,7 +221,11 @@ export function loadVocabOverrides() {
 }
 
 export function saveVocabOverrides(overrides) {
-  localStorage.setItem(STORAGE_KEYS.vocabOverrides, JSON.stringify(overrides));
+  try {
+    localStorage.setItem(STORAGE_KEYS.vocabOverrides, JSON.stringify(overrides));
+  } catch (err) {
+    console.warn("Unable to save vocab overrides:", err);
+  }
 }
 
 // Combines config.js's base list with this browser's add/remove overrides
@@ -147,7 +271,7 @@ export async function loadApiSettings() {
 
   let saved = {};
   try {
-    saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.apiSettings) || "{}");
+    saved = JSON.parse(readWithMigration(STORAGE_KEYS.apiSettings, LEGACY_STORAGE_KEYS.apiSettings) || "{}");
   } catch {
     saved = {};
   }
@@ -157,5 +281,9 @@ export async function loadApiSettings() {
 }
 
 export function saveApiSettings(settings) {
-  localStorage.setItem(STORAGE_KEYS.apiSettings, JSON.stringify(settings));
+  try {
+    localStorage.setItem(STORAGE_KEYS.apiSettings, JSON.stringify(settings));
+  } catch (err) {
+    console.warn("Unable to save API settings:", err);
+  }
 }

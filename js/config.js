@@ -13,6 +13,12 @@ export const VOCAB = [
 ];
 
 export const STORAGE_KEYS = {
+  references: "signspeak_isl_references",
+  apiSettings: "signspeak_api_settings",
+  vocabOverrides: "signspeak_vocab_overrides"
+};
+
+export const LEGACY_STORAGE_KEYS = {
   references: "sixthsense_isl_references",
   apiSettings: "sixthsense_api_settings",
   vocabOverrides: "sixthsense_vocab_overrides"

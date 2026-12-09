@@ -361,6 +361,10 @@ export function createRecognitionEngine({ videoEl, canvasEl, getReferences, onRe
   }
 
   async function recordReference(word, meta, durationMs = CAPTURE_MS) {
+    if (!initialized || !videoEl.srcObject) {
+      onStatus("Turn the camera on before recording a sign", "warn");
+      return false;
+    }
     if (!meta.right && !meta.left) {
       onStatus("Tag at least one hand as relevant before recording", "warn");
       return false;
@@ -480,14 +484,41 @@ export function createRecognitionEngine({ videoEl, canvasEl, getReferences, onRe
     clearInterval(matchLoopHandle);
   }
 
-  function destroy() {
+  function stopCamera() {
     stopMatching();
-    if (rafHandle) cancelAnimationFrame(rafHandle);
+    if (rafHandle) {
+      cancelAnimationFrame(rafHandle);
+      rafHandle = null;
+    }
     const stream = videoEl.srcObject;
-    if (stream) stream.getTracks().forEach(t => t.stop());
+    if (stream) {
+      stream.getTracks().forEach(t => t.stop());
+      videoEl.srcObject = null;
+    }
+    ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+    liveBuffer = [];
+    initialized = false;
+    onMatch(null, Infinity);
+    onStatus("Camera off");
+  }
+
+  function destroy() {
+    stopCamera();
   }
 
   function setMirrorFix(value) { mirrorFix = value; }
 
-  return { init, recordReference, undoLast, clearWord, startMatching, stopMatching, destroy, setMirrorFix, get isMatching() { return isMatching; } };
+  return {
+    init,
+    stopCamera,
+    recordReference,
+    undoLast,
+    clearWord,
+    startMatching,
+    stopMatching,
+    destroy,
+    setMirrorFix,
+    get isMatching() { return isMatching; },
+    get isCameraOn() { return initialized && !!videoEl.srcObject; }
+  };
 }

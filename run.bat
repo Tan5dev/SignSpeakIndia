@@ -1,5 +1,5 @@
 @echo off
-title Sixth-Sense - Running
+title SignSpeak India - Running
 cd /d "%~dp0"
 
 set PORT=8000
@@ -18,7 +18,7 @@ if not %errorlevel%==0 (
 )
 
 echo ============================================
-echo  Starting Sixth-Sense on port %PORT%
+echo  Starting SignSpeak India on port %PORT%
 echo ============================================
 echo.
 echo Opening http://localhost:%PORT% in your browser...

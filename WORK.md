@@ -1,7 +1,7 @@
-# WORK.md — Technical Deep Dive: Sixth-Sense
+# WORK.md — Technical Deep Dive: SignSpeak India
 
 This document explains, at an implementation level, every algorithm, library,
-and design decision behind Sixth-Sense. It is written for technical review
+and design decision behind SignSpeak India. It is written for technical review
 (judges, contributors, or future-you six months from now) — not a user guide.
 For setup/usage, see `README.md`.
 

@@ -1,7 +1,7 @@
 @echo off
-title Sixth-Sense - Setup
+title SignSpeak India - Setup
 echo ============================================
-echo  Sixth-Sense - Setup
+echo  SignSpeak India - Setup
 echo ============================================
 echo.
 echo Checking for Python (needed to serve this app locally)...
